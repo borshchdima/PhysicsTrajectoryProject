@@ -1,74 +1,237 @@
-
 <!DOCTYPE html>
-<html>
+<html lang="uk">
 <head>
     <meta charset="utf-8">
-    <title>PhysLab VR - Vertical Fall</title>
-    <script src="https://aframe.io/releases/0.9.2/aframe.min.js"></script>
-    <script src="https://cdn.rawgit.com/donmccurdy/aframe-physics-system/v4.0.1/dist/aframe-physics-system.min.js"></script>
+    <title>PhysLab VR - Кидок з вежі</title>
+    <script src="https://aframe.io"></script>
+    <script src="https://unpkg.com"></script>
     
     <style>
+        body { margin: 0; overflow: hidden; }
         #ui-panel {
-            position: absolute; top: 10px; left: 10px;
-            background: rgba(0,0,0,0.8); color: white;
-            padding: 15px; border-radius: 8px; font-family: sans-serif;
-            z-index: 10;
+            position: absolute; top: 15px; left: 15px;
+            background: rgba(15, 23, 42, 0.9); color: #f8fafc;
+            padding: 16px; border-radius: 12px; font-family: sans-serif;
+            z-index: 10; max-width: 310px; box-shadow: 0 4px 15px rgba(0,0,0,0.45);
+            max-height: 92vh; overflow-y: auto;
         }
-        button { padding: 10px 20px; cursor: pointer; background: #4444ff; border: none; color: white; border-radius: 5px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-        td { padding: 5px; border: 1px solid #444; }
+        .btn-group { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+        button {
+            padding: 9px 12px; cursor: pointer; border: none;
+            color: white; border-radius: 6px; font-weight: bold; font-size: 13px;
+            transition: opacity 0.2s;
+        }
+        button:hover { opacity: 0.9; }
+        button:disabled { opacity: 0.4; cursor: not-allowed; }
+        #btn-launch { background: #22c55e; }
+        #btn-pause { background: #f59e0b; color: #000; }
+        #btn-reset { background: #3b82f6; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        td { padding: 6px 8px; border: 1px solid #334155; }
+        td:last-child { font-weight: bold; color: #38bdf8; text-align: right; }
+
+        /* Стилі для шпаргалки */
+        details.cheatsheet {
+            margin-top: 12px;
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 12.5px;
+            line-height: 1.45;
+        }
+        details.cheatsheet summary {
+            cursor: pointer;
+            font-weight: bold;
+            color: #facc15;
+            user-select: none;
+        }
+        .law-item {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px dashed #475569;
+        }
+        .formula {
+            display: inline-block;
+            background: #0f172a;
+            color: #38bdf8;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            margin: 2px 0;
+        }
     </style>
 </head>
 <body>
 
     <div id="ui-panel">
-        <button onclick="resetBall()">Скинути м'яч (з 5м)</button>
+        <div class="btn-group">
+            <button id="btn-launch" onclick="launchBall()">🚀 Кинути з вежі</button>
+            <button id="btn-pause" onclick="togglePause()" disabled>⏸ Пауза</button>
+            <button id="btn-reset" onclick="resetBall()">🔄 На вежу</button>
+        </div>
+
         <table>
-            <tr><td>Висота:</td><td id="val-height">5.00 м</td></tr>
-            <tr><td>Швидкість:</td><td id="val-velocity">0.00 м/с</td></tr>
+            <tr><td>Висота (Y):</td><td id="val-height">6.00 м</td></tr>
+            <tr><td>Дальність (X):</td><td id="val-dist">0.00 м</td></tr>
+            <tr><td>Швидкість (V):</td><td id="val-velocity">0.00 м/с</td></tr>
+            <tr><td>Час польоту:</td><td id="val-time">0.00 с</td></tr>
         </table>
+
+        <!-- Наочна шпаргалка з законів Ньютона -->
+        <details class="cheatsheet" open>
+            <summary>📘 Шпаргалка: Висота, швидкість і закони Ньютона</summary>
+            
+            <div class="law-item">
+                <b>1. Перший закон Ньютона (Інерція по осі X):</b><br>
+                По горизонталі на м'яч не діють сили (опір повітря = 0), тому горизонтальна швидкість не змінюється:<br>
+                <span class="formula">vₓ = const</span> &nbsp; <span class="formula">X = vₓ · t</span>
+            </div>
+
+            <div class="law-item">
+                <b>2. Другий закон Ньютона (Падіння по осі Y):</b><br>
+                Сила тяжіння створює прискорення <span class="formula">g = F / m ≈ 9.8 м/с²</span>. Воно щосекунди збільшує швидкість падіння і зменшує <b>висоту (Y)</b>:<br>
+                <span class="formula">vᵧ = v₀ᵧ − g·t</span><br>
+                <span class="formula">Y = h₀ + v₀ᵧ·t − (g·t²)/2</span>
+            </div>
+
+            <div class="law-item">
+                <b>3. Повна швидкість і висота:</b><br>
+                Миттєва <b>швидкість (V)</b> складається з руху вперед і вниз:<br>
+                <span class="formula">V = √(vₓ² + vᵧ²)</span><br>
+                Чим менша висота <b>Y</b>, тим більша швидкість <b>V</b> (потенціальна енергія <span class="formula">m·g·Y</span> переходить у кінетичну <span class="formula">m·V²/2</span>).
+            </div>
+        </details>
     </div>
 
-    <a-scene physics="debug: true">
-        <a-sphere id="ball" dynamic-body="mass: 1" position="0 5 0" radius="0.3" color="red"></a-sphere>
+    <a-scene physics="gravity: -9.8; debug: false">
+        <a-sky color="#1e293b"></a-sky>
+        <a-light type="ambient" color="#bbb"></a-light>
+        <a-light type="directional" position="5 10 7" intensity="0.8"></a-light>
+
+        <!-- Вежа -->
         
-        <a-entity id="trajectory" line="color: yellow; opacity: 0.8"></a-entity>
+            <a-box static-body position="0 2.9 0" width="2" height="5.8" depth="2" color="#475569"></a-box>
+            <a-box static-body position="0 5.9 0" width="2.4" height="0.2" depth="2.4" color="#94a3b8"></a-box>
         
-        <a-plane static-body rotation="-90 0 0" width="20" height="20" color="#7BC8A4"></a-plane>
-        <a-camera position="0 1.6 3"></a-camera>
+
+        <!-- М'яч -->
+        <a-sphere id="ball" dynamic-body="mass: 1" position="-1.8 6.3 0" radius="0.3" color="#ef4444"></a-sphere>
+        
+        <!-- Траєкторія -->
+        
+        
+        <!-- Земля -->
+        <a-plane static-body rotation="-90 0 0" width="40" height="40" color="#15803d"></a-plane>
+
+        <!-- Камера -->
+        <a-camera position="1.5 4.2 10" look-controls wasd-controls></a-camera>
     </a-scene>
 
     <script>
         const ball = document.querySelector('#ball');
-        const trajectory = document.querySelector('#trajectory');
+        const trajectoryGroup = document.querySelector('#trajectory-group');
+        const btnLaunch = document.getElementById('btn-launch');
+        const btnPause = document.getElementById('btn-pause');
+
+        const START_POS = { x: -1.8, y: 6.3, z: 0 };
+        
+        let isLaunched = false;
+        let isPaused = false;
+        let savedVelocity = new CANNON.Vec3(0, 0, 0);
+        let flightTime = 0;
+        let lastFrameTime = performance.now();
+        let lastPointPos = null;
+
+        function clearTrajectory() {
+            while (trajectoryGroup.firstChild) {
+                trajectoryGroup.removeChild(trajectoryGroup.firstChild);
+            }
+            lastPointPos = null;
+        }
+
+        function addTrajectoryPoint(pos) {
+            if (lastPointPos) {
+                const dist = Math.hypot(pos.x - lastPointPos.x, pos.y - lastPointPos.y);
+                if (dist  {
+            resetBall();
+        });
+
+        function launchBall() {
+            if (!ball.body || isLaunched) return;
+
+            clearTrajectory();
+            isLaunched = true;
+            isPaused = false;
+            flightTime = 0;
+
+            ball.body.type = CANNON.Body.DYNAMIC;
+            ball.body.wakeUp();
+            ball.body.velocity.set(4.5, 1.5, 0);
+
+            lastPointPos = { ...START_POS };
+            addTrajectoryPoint(START_POS);
+
+            btnLaunch.disabled = true;
+            btnPause.disabled = false;
+            btnPause.textContent = '⏸ Пауза';
+        }
+
+        function togglePause() {
+            if (!ball.body || !isLaunched) return;
+
+            if (!isPaused) {
+                savedVelocity.copy(ball.body.velocity);
+                ball.body.type = CANNON.Body.STATIC;
+                ball.body.velocity.set(0, 0, 0);
+                ball.body.angularVelocity.set(0, 0, 0);
+
+                isPaused = true;
+                btnPause.textContent = '▶ Продовжити';
+            } else {
+                ball.body.type = CANNON.Body.DYNAMIC;
+                ball.body.wakeUp();
+                ball.body.velocity.copy(savedVelocity);
+
+                isPaused = false;
+                btnPause.textContent = '⏸ Пауза';
+            }
+        }
 
         function resetBall() {
-            // Повертаємо м'яч на висоту 5 метрів
-            ball.body.position.set(0, 5, 0);
+            if (!ball.body) return;
+
+            isLaunched = false;
+            isPaused = false;
+            flightTime = 0;
+            clearTrajectory();
+
+            ball.body.type = CANNON.Body.STATIC;
+            ball.body.position.set(START_POS.x, START_POS.y, START_POS.z);
             ball.body.velocity.set(0, 0, 0);
+            ball.body.angularVelocity.set(0, 0, 0);
+
+            btnLaunch.disabled = false;
+            btnPause.disabled = true;
+            btnPause.textContent = '⏸ Пауза';
+
+            updateUI(START_POS, { x: 0, y: 0, z: 0 });
+        }
+
+        function updateUI(pos, vel) {
+            const height = Math.max(0, pos.y - 0.3);
+            const distance = Math.max(0, pos.x - START_POS.x);
+            const speed = Math.hypot(vel.x, vel.y, vel.z);
+
+            document.getElementById('val-height').textContent = height.toFixed(2) + " м";
+            document.getElementById('val-dist').textContent = distance.toFixed(2) + " м";
+            document.getElementById('val-velocity').textContent = speed.toFixed(2) + " м/с";
+            document.getElementById('val-time').textContent = flightTime.toFixed(2) + " с";
         }
 
         function update() {
-            if (ball.body) {
-                const pos = ball.body.position;
-                const vel = ball.body.velocity;
-
-                // Оновлення таблиці
-                document.getElementById('val-height').textContent = pos.y.toFixed(2) + " м";
-                document.getElementById('val-velocity').textContent = Math.abs(vel.y).toFixed(2) + " м/с";
-
-                // Малюємо лінію від 5 метрів до поточної висоти м'яча
-                if (pos.y < 5) {
-                    trajectory.setAttribute('line', 'start', '0 5 0');
-                    trajectory.setAttribute('line', 'end', `0 ${pos.y} 0`);
-                } else {
-                    trajectory.setAttribute('line', 'end', '0 5 0');
-                }
-            }
-            requestAnimationFrame(update);
-        }
-        
-        requestAnimationFrame(update);
-    </script>
-</body>
-</html>
+            const now = performance.now();
+            const dt = (now - lastFrameTime) / 1000;
+            lastFrameTime = now;
