@@ -3,15 +3,14 @@
 <head>
     <meta charset="utf-8">
     <title>PhysLab VR - Кидок з вежі</title>
-    <!-- Сумісні версії A-Frame 1.0.4 та фізичного рушія 4.0.1 -->
+    <!-- Тільки стабільний A-Frame без конфліктних плагінів -->
     <script src="https://aframe.io"></script>
-    <script src="https://jsdelivr.net"></script>
     
     <style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
         #ui-panel {
             position: absolute; top: 15px; left: 15px;
-            background: rgba(15, 23, 42, 0.9); color: #f8fafc;
+            background: rgba(15, 23, 42, 0.92); color: #f8fafc;
             padding: 16px; border-radius: 12px; font-family: sans-serif;
             z-index: 10; max-width: 310px; box-shadow: 0 4px 15px rgba(0,0,0,0.45);
             max-height: 92vh; overflow-y: auto;
@@ -105,41 +104,47 @@
         </details>
     </div>
 
-    <a-scene physics="gravity: -9.8; debug: false">
+    <a-scene>
         <a-sky color="#1e293b"></a-sky>
         <a-light type="ambient" color="#bbb"></a-light>
         <a-light type="directional" position="5 10 7" intensity="0.8"></a-light>
 
-        <!-- Вежа -->
+        <!-- Вежа (висота 6 м) -->
         
-            <a-box static-body position="0 2.9 0" width="2" height="5.8" depth="2" color="#475569"></a-box>
-            <a-box static-body position="0 5.9 0" width="2.4" height="0.2" depth="2.4" color="#94a3b8"></a-box>
+            <a-box position="0 2.9 0" width="2" height="5.8" depth="2" color="#475569"></a-box>
+            <a-box position="0 5.9 0" width="2.4" height="0.2" depth="2.4" color="#94a3b8"></a-box>
         
 
-        <!-- М'яч -->
-        <a-sphere id="ball" dynamic-body="mass: 1" position="-1.8 6.3 0" radius="0.3" color="#ef4444"></a-sphere>
+        <!-- М'яч (радіус 0.3 м, центр на висоті 6.3 м) -->
+        <a-sphere id="ball" position="-1.8 6.3 0" radius="0.3" color="#ef4444"></a-sphere>
         
-        <!-- Траєкторія -->
+        <!-- Контейнер для траєкторії -->
         
         
         <!-- Земля -->
-        <a-plane static-body rotation="-90 0 0" width="40" height="40" color="#15803d"></a-plane>
+        <a-plane rotation="-90 0 0" width="50" height="50" color="#15803d"></a-plane>
 
         <!-- Камера -->
         <a-camera position="1.5 4.2 10" look-controls wasd-controls></a-camera>
     </a-scene>
 
     <script>
-        const ball = document.querySelector('#ball');
+        const ballEl = document.querySelector('#ball');
         const trajectoryGroup = document.querySelector('#trajectory-group');
         const btnLaunch = document.getElementById('btn-launch');
         const btnPause = document.getElementById('btn-pause');
 
+        // Фізичні константи та початкові параметри
+        const G = 9.8; // Прискорення вільного падіння (м/с²)
+        const RADIUS = 0.3; // Радіус м'яча (м)
         const START_POS = { x: -1.8, y: 6.3, z: 0 };
-        
+        const LAUNCH_VX = 4.5; // Початкова швидкість вперед (м/с)
+        const LAUNCH_VY = 1.5; // Початкова швидкість вгору (м/с)
+
+        let pos = { ...START_POS };
+        let vel = { x: 0, y: 0 };
         let isLaunched = false;
         let isPaused = false;
-        let savedVelocity = null;
         let flightTime = 0;
         let lastFrameTime = performance.now();
         let lastPointPos = null;
@@ -151,86 +156,18 @@
             lastPointPos = null;
         }
 
-        function addTrajectoryPoint(pos) {
+        function addTrajectoryPoint(currentPos) {
             if (lastPointPos) {
-                const dist = Math.hypot(pos.x - lastPointPos.x, pos.y - lastPointPos.y);
-                if (dist  {
-            savedVelocity = new CANNON.Vec3(0, 0, 0);
-            resetBall();
-        });
+                const dist = Math.hypot(currentPos.x - lastPointPos.x, currentPos.y - lastPointPos.y);
+                if (dist  RADIUS) {
+                    flightTime += dt;
 
-        function launchBall() {
-            if (!ball.body || isLaunched) return;
+                    // Застосовуємо закони Ньютона напряму:
+                    // 1. По осі X швидкість постійна (v_x = const)
+                    pos.x += vel.x * dt;
 
-            clearTrajectory();
-            isLaunched = true;
-            isPaused = false;
-            flightTime = 0;
+                    // 2. По осі Y діє прискорення вільного падіння g
+                    vel.y -= G * dt;
+                    pos.y += vel.y * dt;
 
-            ball.body.type = CANNON.Body.DYNAMIC;
-            ball.body.wakeUp();
-            ball.body.velocity.set(4.5, 1.5, 0);
-
-            lastPointPos = { ...START_POS };
-            addTrajectoryPoint(START_POS);
-
-            btnLaunch.disabled = true;
-            btnPause.disabled = false;
-            btnPause.textContent = '⏸ Пауза';
-        }
-
-        function togglePause() {
-            if (!ball.body || !isLaunched) return;
-
-            if (!isPaused) {
-                savedVelocity.copy(ball.body.velocity);
-                ball.body.type = CANNON.Body.STATIC;
-                ball.body.velocity.set(0, 0, 0);
-                ball.body.angularVelocity.set(0, 0, 0);
-
-                isPaused = true;
-                btnPause.textContent = '▶ Продовжити';
-            } else {
-                ball.body.type = CANNON.Body.DYNAMIC;
-                ball.body.wakeUp();
-                ball.body.velocity.copy(savedVelocity);
-
-                isPaused = false;
-                btnPause.textContent = '⏸ Пауза';
-            }
-        }
-
-        function resetBall() {
-            if (!ball.body) return;
-
-            isLaunched = false;
-            isPaused = false;
-            flightTime = 0;
-            clearTrajectory();
-
-            ball.body.type = CANNON.Body.STATIC;
-            ball.body.position.set(START_POS.x, START_POS.y, START_POS.z);
-            ball.body.velocity.set(0, 0, 0);
-            ball.body.angularVelocity.set(0, 0, 0);
-
-            btnLaunch.disabled = false;
-            btnPause.disabled = true;
-            btnPause.textContent = '⏸ Пауза';
-
-            updateUI(START_POS, { x: 0, y: 0, z: 0 });
-        }
-
-        function updateUI(pos, vel) {
-            const height = Math.max(0, pos.y - 0.3);
-            const distance = Math.max(0, pos.x - START_POS.x);
-            const speed = Math.hypot(vel.x, vel.y, vel.z);
-
-            document.getElementById('val-height').textContent = height.toFixed(2) + " м";
-            document.getElementById('val-dist').textContent = distance.toFixed(2) + " м";
-            document.getElementById('val-velocity').textContent = speed.toFixed(2) + " м/с";
-            document.getElementById('val-time').textContent = flightTime.toFixed(2) + " с";
-        }
-
-        function update() {
-            const now = performance.now();
-            const dt = (now - lastFrameTime) / 1000;
+                    // Перевірка торкання землі
