@@ -3,11 +3,12 @@
 <head>
     <meta charset="utf-8">
     <title>PhysLab VR - Кидок з вежі</title>
+    <!-- Сумісні версії A-Frame 1.0.4 та фізичного рушія 4.0.1 -->
     <script src="https://aframe.io"></script>
-    <script src="https://unpkg.com"></script>
+    <script src="https://jsdelivr.net"></script>
     
     <style>
-        body { margin: 0; overflow: hidden; }
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
         #ui-panel {
             position: absolute; top: 15px; left: 15px;
             background: rgba(15, 23, 42, 0.9); color: #f8fafc;
@@ -31,7 +32,6 @@
         td { padding: 6px 8px; border: 1px solid #334155; }
         td:last-child { font-weight: bold; color: #38bdf8; text-align: right; }
 
-        /* Стилі для шпаргалки */
         details.cheatsheet {
             margin-top: 12px;
             background: rgba(30, 41, 59, 0.9);
@@ -74,13 +74,12 @@
         </div>
 
         <table>
-            <tr><td>Висота (Y):</td><td id="val-height">6.00 м</td></tr>
+            <tr><td>Висота (Y):</td><td id="val-height">60.00 м</td></tr>
             <tr><td>Дальність (X):</td><td id="val-dist">0.00 м</td></tr>
             <tr><td>Швидкість (V):</td><td id="val-velocity">0.00 м/с</td></tr>
             <tr><td>Час польоту:</td><td id="val-time">0.00 с</td></tr>
         </table>
 
-        <!-- Наочна шпаргалка з законів Ньютона -->
         <details class="cheatsheet" open>
             <summary>📘 Шпаргалка: Висота, швидкість і закони Ньютона</summary>
             
@@ -140,7 +139,7 @@
         
         let isLaunched = false;
         let isPaused = false;
-        let savedVelocity = new CANNON.Vec3(0, 0, 0);
+        let savedVelocity = null;
         let flightTime = 0;
         let lastFrameTime = performance.now();
         let lastPointPos = null;
@@ -156,6 +155,7 @@
             if (lastPointPos) {
                 const dist = Math.hypot(pos.x - lastPointPos.x, pos.y - lastPointPos.y);
                 if (dist  {
+            savedVelocity = new CANNON.Vec3(0, 0, 0);
             resetBall();
         });
 
@@ -234,4 +234,3 @@
         function update() {
             const now = performance.now();
             const dt = (now - lastFrameTime) / 1000;
-            lastFrameTime = now;
