@@ -98,6 +98,7 @@
                 <span class="formula">vᵧ = v₀ᵧ − g·t</span><br>
                 <span class="formula">Y = h₀ + v₀ᵧ·t − (g·t²)/2</span>
             </div>
+
             <div class="law-item">
                 <b>3. Повна швидкість і висота:</b><br>
                 Миттєва <b>швидкість (V)</b> складається з руху вперед і вниз:<br>
@@ -115,7 +116,6 @@
         const btnLaunch = document.getElementById('btn-launch');
         const btnPause = document.getElementById('btn-pause');
 
-        // Фізичні параметри (у метрах і секундах)
         const G = 9.8;
         const TOWER_HEIGHT = 6.0;
         const LAUNCH_VX = 4.5;
@@ -202,13 +202,12 @@
 
         function drawScene() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            // Відступ зліва під панель керування
+
             const leftOffset = Math.min(390, canvas.width * 0.35);
             const groundY = canvas.height - 60;
-            // Масштаб: пікселів на 1 метр
             const scale = Math.max(30, Math.min((canvas.width - leftOffset - 80) / 8, (groundY - 90) / 7.5));
 
-            // 1. Координатна сітка (1 клітинка = 1 метр)
+            // 1. Координатна сітка
             ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
             ctx.lineWidth = 1;
             ctx.fillStyle = '#64748b';
@@ -241,18 +240,107 @@
             ctx.fillStyle = '#22c55e';
             ctx.fillRect(0, groundY, canvas.width, 6);
 
-            // 3. Вежа (праворуч межа вежі на x = 0 м)
+            // 3. Вежа
             const towerWidth = 70;
             const towerHeightPx = TOWER_HEIGHT * scale;
             const towerX = leftOffset - towerWidth;
             const towerTopY = groundY - towerHeightPx;
 
-            // Корпус вежі
             ctx.fillStyle = '#475569';
             ctx.fillRect(towerX, towerTopY, towerWidth, towerHeightPx);
             ctx.strokeStyle = '#94a3b8';
             ctx.lineWidth = 2;
             ctx.strokeRect(towerX, towerTopY, towerWidth, towerHeightPx);
 
-            // Вікна вежі для наочності
             ctx.fillStyle = '#1e293b';
+            for (let wy = towerTopY + 25; wy < groundY - 35; wy += 45) {
+                ctx.fillRect(towerX + 22, wy, 26, 22);
+            }
+
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(towerX - 6, towerTopY - 8, towerWidth + 18, 8);
+
+            // 4. Траєкторія
+            if (trajectory.length > 1) {
+                ctx.strokeStyle = '#facc15';
+                ctx.lineWidth = 2.5;
+                ctx.setLineDash([6, 4]);
+                ctx.beginPath();
+                trajectory.forEach((pt, idx) => {
+                    const px = leftOffset + pt.x * scale;
+                    const py = groundY - pt.y * scale - 12;
+                    if (idx === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                });
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.fillStyle = '#fde047';
+                trajectory.forEach((pt, idx) => {
+                    if (idx % 3 === 0) {
+                        const px = leftOffset + pt.x * scale;
+                        const py = groundY - pt.y * scale - 12;
+                        ctx.beginPath();
+                        ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                });
+            }
+
+            // 5. М'яч
+            const ballRadius = 12;
+            const ballPx = leftOffset + pos.x * scale;
+            const ballPy = groundY - pos.y * scale - ballRadius;
+
+            if (isLaunched && !isLanded) {
+                drawArrow(ballPx, ballPy, ballPx + vel.x * 8, ballPy - vel.y * 8, '#38bdf8');
+            }
+
+            const grad = ctx.createRadialGradient(ballPx - 4, ballPy - 4, 2, ballPx, ballPy, ballRadius);
+            grad.addColorStop(0, '#fca5a5');
+            grad.addColorStop(0.4, '#ef4444');
+            grad.addColorStop(1, '#991b1b');
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(ballPx, ballPy, ballRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (isPaused) {
+                ctx.fillStyle = 'rgba(250, 204, 21, 0.95)';
+                ctx.font = 'bold 20px sans-serif';
+                ctx.fillText('⏸ ЧАС ЗУПИНЕНО (ПАУЗА)', leftOffset + 20, 45);
+            }
+        }
+
+        function update() {
+            const now = performance.now();
+            const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+            lastFrameTime = now;
+
+            if (isLaunched && !isPaused && !isLanded) {
+                flightTime += dt;
+
+                pos.x = LAUNCH_VX * flightTime;
+                vel.y = LAUNCH_VY - G * flightTime;
+                pos.y = TOWER_HEIGHT + LAUNCH_VY * flightTime - 0.5 * G * flightTime * flightTime;
+
+                if (pos.y <= 0) {
+                    pos.y = 0;
+                    isLanded = true;
+                    btnPause.disabled = true;
+                }
+
+                trajectory.push({ x: pos.x, y: pos.y });
+                updateUI();
+            }
+
+            drawScene();
+            requestAnimationFrame(update);
+        }
+
+        resetBall();
+        requestAnimationFrame(update);
+    </script>
+</body>
+</html>
