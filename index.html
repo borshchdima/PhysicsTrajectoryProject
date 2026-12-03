@@ -2,17 +2,21 @@
 <html lang="uk">
 <head>
     <meta charset="utf-8">
-    <title>PhysLab VR - Кидок з вежі</title>
-    <!-- Тільки стабільний A-Frame без конфліктних плагінів -->
-    <script src="https://aframe.io"></script>
-    
+    <title>PhysLab - Кидок з вежі</title>
     <style>
-        html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background: #0f172a; font-family: sans-serif;
+        }
+        canvas { display: block; width: 100%; height: 100%; }
+
         #ui-panel {
             position: absolute; top: 15px; left: 15px;
             background: rgba(15, 23, 42, 0.92); color: #f8fafc;
-            padding: 16px; border-radius: 12px; font-family: sans-serif;
-            z-index: 10; max-width: 310px; box-shadow: 0 4px 15px rgba(0,0,0,0.45);
+            padding: 16px; border-radius: 12px;
+            z-index: 10; max-width: 310px;
+            border: 1px solid #334155;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
             max-height: 92vh; overflow-y: auto;
         }
         .btn-group { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -94,7 +98,6 @@
                 <span class="formula">vᵧ = v₀ᵧ − g·t</span><br>
                 <span class="formula">Y = h₀ + v₀ᵧ·t − (g·t²)/2</span>
             </div>
-
             <div class="law-item">
                 <b>3. Повна швидкість і висота:</b><br>
                 Миттєва <b>швидкість (V)</b> складається з руху вперед і вниз:<br>
@@ -104,70 +107,152 @@
         </details>
     </div>
 
-    <a-scene>
-        <a-sky color="#1e293b"></a-sky>
-        <a-light type="ambient" color="#bbb"></a-light>
-        <a-light type="directional" position="5 10 7" intensity="0.8"></a-light>
-
-        <!-- Вежа (висота 6 м) -->
-        
-            <a-box position="0 2.9 0" width="2" height="5.8" depth="2" color="#475569"></a-box>
-            <a-box position="0 5.9 0" width="2.4" height="0.2" depth="2.4" color="#94a3b8"></a-box>
-        
-
-        <!-- М'яч (радіус 0.3 м, центр на висоті 6.3 м) -->
-        <a-sphere id="ball" position="-1.8 6.3 0" radius="0.3" color="#ef4444"></a-sphere>
-        
-        <!-- Контейнер для траєкторії -->
-        
-        
-        <!-- Земля -->
-        <a-plane rotation="-90 0 0" width="50" height="50" color="#15803d"></a-plane>
-
-        <!-- Камера -->
-        <a-camera position="1.5 4.2 10" look-controls wasd-controls></a-camera>
-    </a-scene>
+    <canvas id="simCanvas"></canvas>
 
     <script>
-        const ballEl = document.querySelector('#ball');
-        const trajectoryGroup = document.querySelector('#trajectory-group');
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
         const btnLaunch = document.getElementById('btn-launch');
         const btnPause = document.getElementById('btn-pause');
 
-        // Фізичні константи та початкові параметри
-        const G = 9.8; // Прискорення вільного падіння (м/с²)
-        const RADIUS = 0.3; // Радіус м'яча (м)
-        const START_POS = { x: -1.8, y: 6.3, z: 0 };
-        const LAUNCH_VX = 4.5; // Початкова швидкість вперед (м/с)
-        const LAUNCH_VY = 1.5; // Початкова швидкість вгору (м/с)
+        // Фізичні параметри (у метрах і секундах)
+        const G = 9.8;
+        const TOWER_HEIGHT = 6.0;
+        const LAUNCH_VX = 4.5;
+        const LAUNCH_VY = 2.0;
 
-        let pos = { ...START_POS };
+        let pos = { x: 0, y: TOWER_HEIGHT };
         let vel = { x: 0, y: 0 };
+        let trajectory = [];
         let isLaunched = false;
         let isPaused = false;
+        let isLanded = false;
         let flightTime = 0;
         let lastFrameTime = performance.now();
-        let lastPointPos = null;
 
-        function clearTrajectory() {
-            while (trajectoryGroup.firstChild) {
-                trajectoryGroup.removeChild(trajectoryGroup.firstChild);
-            }
-            lastPointPos = null;
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function launchBall() {
+            if (isLaunched) return;
+            isLaunched = true;
+            isPaused = false;
+            isLanded = false;
+            flightTime = 0;
+            pos = { x: 0, y: TOWER_HEIGHT };
+            vel = { x: LAUNCH_VX, y: LAUNCH_VY };
+            trajectory = [{ x: 0, y: TOWER_HEIGHT }];
+
+            btnLaunch.disabled = true;
+            btnPause.disabled = false;
+            btnPause.textContent = '⏸ Пауза';
         }
 
-        function addTrajectoryPoint(currentPos) {
-            if (lastPointPos) {
-                const dist = Math.hypot(currentPos.x - lastPointPos.x, currentPos.y - lastPointPos.y);
-                if (dist  RADIUS) {
-                    flightTime += dt;
+        function togglePause() {
+            if (!isLaunched || isLanded) return;
+            isPaused = !isPaused;
+            btnPause.textContent = isPaused ? '▶ Продовжити' : '⏸ Пауза';
+        }
 
-                    // Застосовуємо закони Ньютона напряму:
-                    // 1. По осі X швидкість постійна (v_x = const)
-                    pos.x += vel.x * dt;
+        function resetBall() {
+            isLaunched = false;
+            isPaused = false;
+            isLanded = false;
+            flightTime = 0;
+            pos = { x: 0, y: TOWER_HEIGHT };
+            vel = { x: 0, y: 0 };
+            trajectory = [];
 
-                    // 2. По осі Y діє прискорення вільного падіння g
-                    vel.y -= G * dt;
-                    pos.y += vel.y * dt;
+            btnLaunch.disabled = false;
+            btnPause.disabled = true;
+            btnPause.textContent = '⏸ Пауза';
+            updateUI();
+        }
 
-                    // Перевірка торкання землі
+        function updateUI() {
+            const speed = Math.hypot(vel.x, vel.y);
+            document.getElementById('val-height').textContent = pos.y.toFixed(2) + ' м';
+            document.getElementById('val-dist').textContent = pos.x.toFixed(2) + ' м';
+            document.getElementById('val-velocity').textContent = speed.toFixed(2) + ' м/с';
+            document.getElementById('val-time').textContent = flightTime.toFixed(2) + ' с';
+        }
+
+        function drawArrow(fromX, fromY, toX, toY, color) {
+            const headlen = 9;
+            const angle = Math.atan2(toY - fromY, toX - fromX);
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(fromX, fromY);
+            ctx.lineTo(toX, toY);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - headlen * Math.cos(angle - Math.PI / 6), toY - headlen * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(toX - headlen * Math.cos(angle + Math.PI / 6), toY - headlen * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawScene() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            // Відступ зліва під панель керування
+            const leftOffset = Math.min(390, canvas.width * 0.35);
+            const groundY = canvas.height - 60;
+            // Масштаб: пікселів на 1 метр
+            const scale = Math.max(30, Math.min((canvas.width - leftOffset - 80) / 8, (groundY - 90) / 7.5));
+
+            // 1. Координатна сітка (1 клітинка = 1 метр)
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+            ctx.lineWidth = 1;
+            ctx.fillStyle = '#64748b';
+            ctx.font = '12px sans-serif';
+
+            for (let m = 0; m <= 12; m++) {
+                const gx = leftOffset + m * scale;
+                if (gx < canvas.width - 20) {
+                    ctx.beginPath();
+                    ctx.moveTo(gx, 30);
+                    ctx.lineTo(gx, groundY);
+                    ctx.stroke();
+                    if (m > 0) ctx.fillText(m + ' м', gx - 10, groundY + 20);
+                }
+            }
+            for (let h = 1; h <= 8; h++) {
+                const gy = groundY - h * scale;
+                if (gy > 20) {
+                    ctx.beginPath();
+                    ctx.moveTo(leftOffset - 60, gy);
+                    ctx.lineTo(canvas.width - 20, gy);
+                    ctx.stroke();
+                    ctx.fillText(h + ' м', leftOffset - 95, gy + 4);
+                }
+            }
+
+            // 2. Земля
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+            ctx.fillStyle = '#22c55e';
+            ctx.fillRect(0, groundY, canvas.width, 6);
+
+            // 3. Вежа (праворуч межа вежі на x = 0 м)
+            const towerWidth = 70;
+            const towerHeightPx = TOWER_HEIGHT * scale;
+            const towerX = leftOffset - towerWidth;
+            const towerTopY = groundY - towerHeightPx;
+
+            // Корпус вежі
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(towerX, towerTopY, towerWidth, towerHeightPx);
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(towerX, towerTopY, towerWidth, towerHeightPx);
+
+            // Вікна вежі для наочності
+            ctx.fillStyle = '#1e293b';
